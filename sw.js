@@ -1,0 +1,11 @@
+/* 가뿐 서비스 워커: 오프라인 캐시 + 알림 클릭 처리 */
+const C='gappun-v3';
+const ASSETS=['./','index.html','app.css','app.js','icons.js','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png','favicon.svg','img/kangmin.jpg','emoji/bell.svg','emoji/bowl.svg','emoji/box.svg','emoji/calendar.svg','emoji/camera.svg','emoji/chart.svg','emoji/check.svg','emoji/clinic.svg','emoji/crew.svg','emoji/drop.svg','emoji/dumbbell.svg','emoji/egg.svg','emoji/face.svg','emoji/fire.svg','emoji/gear.svg','emoji/heart.svg','emoji/lock.svg','emoji/medal.svg','emoji/moon.svg','emoji/pen.svg','emoji/scale.svg','emoji/shield.svg','emoji/shoe.svg','emoji/sparkle.svg','emoji/target.svg','emoji/trend.svg','emoji/trophy.svg','img/jaedo.jpg','img/gyeongsun.jpg','fonts/SpoqaHanSansNeo-Regular.woff2','fonts/SpoqaHanSansNeo-Medium.woff2','fonts/SpoqaHanSansNeo-Bold.woff2'];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{const cp=res.clone();caches.open(C).then(c=>c.put(e.request,cp)).catch(()=>{});return res}).catch(()=>caches.match('index.html'))))});
+self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{for(const c of cs){if('focus' in c)return c.focus()}return self.clients.openWindow('./')}))});
+/* 서버 푸시를 붙이면 그대로 동작해요 */
+self.addEventListener('push',e=>{let d={};try{d=e.data.json()}catch(_){d={title:'가뿐',body:e.data?e.data.text():''}}e.waitUntil(self.registration.showNotification(d.title||'가뿐',{body:d.body||'',icon:'icon-192.png',badge:'icon-192.png'}))});
+/* 주기적 백그라운드 동기화를 지원하는 안드로이드 크롬에서 샷 데이 알림 */
+self.addEventListener('periodicsync',e=>{if(e.tag==='gappun-check')e.waitUntil(self.clients.matchAll().then(cs=>cs.length?null:self.registration.showNotification('가뿐',{body:'오늘 기록을 확인해볼까요?',icon:'icon-192.png'})))});
