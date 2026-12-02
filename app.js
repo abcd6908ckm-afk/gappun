@@ -144,7 +144,25 @@ function drawChart(el){
 
 /* ========== 온보딩 ========== */
 let ob={step:'intro',crew:null,day:null,time:'09:00',stages:[{mg:2.5,pens:4}],last:'',h:'',w:'',goal:''};
-const OBSTEPS=['crew','day','plan','body','notify','done'];
+const IS_STANDALONE=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const IS_ANDROID=/Android/i.test(navigator.userAgent);
+let installEvt=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(ob.step==='install')renderOb()});
+addEventListener('appinstalled',()=>{installEvt=null;if(ob.step==='install'){ob.installed=true;renderOb()}});
+const OBSTEPS=(typeof window!=='undefined'&&!window.claude?.use)?['install','crew','day','plan','body','notify','done']:['crew','day','plan','body','notify','done'];
+let osTab=IS_ANDROID?'android':'ios';
+function installGuide(inline){
+  const st=IS_STANDALONE();
+  if(st)return `<div class="ai" style="display:flex;gap:12px;align-items:center">${ICON('check',32)}<span>홈 화면에서 가뿐을 열었어요.<br>이대로 시작하면 돼요.</span></div>`;
+  const ios=[['사파리 아래쪽의 공유 버튼을 눌러요','네모에서 화살표가 올라가는 모양이에요'],['‘홈 화면에 추가’를 눌러요','목록을 조금 내리면 보여요'],['오른쪽 위 ‘추가’를 눌러요','홈 화면에 가뿐 아이콘이 생겨요'],['홈 화면의 가뿐으로 다시 열어요','여기서부터 이어서 시작하면 알림도 받을 수 있어요']];
+  const and=[['크롬 오른쪽 위 ⋮ 버튼을 눌러요','점 세 개 모양이에요'],['‘홈 화면에 추가’ 또는 ‘앱 설치’를 눌러요',''],['‘설치’를 눌러요','홈 화면에 가뿐 아이콘이 생겨요'],['홈 화면의 가뿐으로 다시 열어요','']];
+  const list=(osTab==='ios'?ios:and).map((x,i)=>`<div class="stp"><span class="no">${i+1}</span><div><div class="tt">${x[0]}</div>${x[1]?`<div class="ts">${x[1]}</div>`:''}</div></div>`).join('');
+  return `<div class="seg" style="margin-bottom:16px"><button class="${osTab==='ios'?'on':''}" data-act="osTab" data-v="ios">아이폰</button><button class="${osTab==='android'?'on':''}" data-act="osTab" data-v="android">안드로이드</button></div>
+  ${osTab==='android'&&installEvt?`<button class="btn p press" data-act="doInstall" style="margin-bottom:16px">홈 화면에 추가하기</button><p class="cap" style="margin:-6px 0 14px">버튼이 안 되면 아래 순서대로 해요</p>`:''}
+  <div class="card" style="background:var(--card2);padding:8px 20px">${list}</div>
+  ${osTab==='ios'?'<p class="cap" style="margin-top:12px">사파리에서만 추가할 수 있어요. 카카오톡이나 크롬으로 열었다면 사파리로 다시 열어요.</p>':''}${ob.installed?'<div class="ai" style="margin-top:12px">설치했어요. 홈 화면의 가뿐으로 열어요.</div>':''}`;
+}
+function notifState(){if(!('Notification' in window))return IS_IOS&&!IS_STANDALONE()?'needinstall':'unsupported';return Notification.permission}
 const SLIDES=[['pen','매주 한 번,\n잊지 않게 챙겨요','샷 데이 알림과 펜 재고, 주사 부위까지\n가뿐이 대신 기억해요'],['camera','사진 한 장이면\n식단 기록 끝','밀 렌즈가 음식을 읽고\n칼로리와 단백질을 계산해요'],['trend','몸의 변화를\n한눈에 봐요','체중 흐름과 목표 도달 예상일을\n그래프로 보여줘요'],['crew','크루와 함께라\n더 가뿐해요','재도, 경순, 강민의 오늘을 보고\n서로 응원을 보낼 수 있어요']];
 function renderOb(){
   const a=$('#app');const s=ob.step;
@@ -187,10 +205,15 @@ function renderOb(){
     <div class="fld"><label for="obG">목표 몸무게</label><div class="unitwrap"><input id="obG" class="inp num" inputmode="decimal" placeholder="0.0" value="${esc(ob.goal)}"><span class="u">kg</span></div></div>
     <div id="obBmi" class="ai" style="margin-top:22px;display:none"></div>`;
     cta=`<button class="btn p press" data-act="obNext" id="obBodyBtn">다음</button>`;
+  }else if(s==='install'){
+    body=`<h2>홈 화면에<br>가뿐을 추가해요</h2><p class="lead">앱처럼 바로 열고, 샷 데이 알림도 받을 수 있어요</p>${installGuide()}`;
+    cta=IS_STANDALONE()?`<button class="btn p press" data-act="obNext">다음</button>`:`<button class="btn g press" data-act="obNext">나중에 할게요</button><button class="btn p press" data-act="obNext">추가했어요</button>`;
   }else if(s==='notify'){
-    body=`<div style="display:grid;place-items:center;margin:10px 0 20px">${ICON('bell',120,'float')}</div><h2>샷 데이를<br>놓치지 않게 알려드릴게요</h2><p class="lead">알림을 켜면 샷 데이 전날 밤과 당일, 식사·물 시간에 알려드려요</p>
+    const ns=notifState();
+    body=`<div style="display:grid;place-items:center;margin:10px 0 20px">${ICON('bell',96,'float')}</div><h2>샷 데이를<br>놓치지 않게 알려드릴게요</h2><p class="lead">샷 데이 전날 밤과 당일,<br>식사와 물 시간에 알려드려요</p>
+    ${ns==='granted'?`<div class="ai" style="display:flex;gap:12px;align-items:center;margin-bottom:12px">${ICON('check',28)}<span>알림을 허용했어요</span></div>`:ns==='denied'?`<div class="ai" style="margin-bottom:12px;background:var(--redS)">알림이 꺼져 있어요. ${IS_IOS?'설정 → 알림 → 가뿐':'설정 → 애플리케이션 → 가뿐 → 알림'}에서 켤 수 있어요.</div>`:ns==='needinstall'?`<div class="ai" style="margin-bottom:12px">아이폰은 홈 화면에 추가한 가뿐에서만 알림을 받을 수 있어요. 앞 단계에서 먼저 추가해요.</div>`:ns==='unsupported'?`<div class="ai" style="margin-bottom:12px">이 브라우저는 알림을 지원하지 않아요. 앱 안 배너와 캘린더 알람으로 알려드려요.</div>`:''}
     <div class="card">${[['shot','샷 데이 당일'],['pre','샷 데이 전날 밤 9시'],['meal','점심·저녁 기록 알림'],['water','오후 물 마시기 알림'],['weigh','아침 체중 기록 알림']].map(([k,n])=>`<div class="li"><span class="t grow">${n}</span><button class="switch on" data-act="obSw" data-k="${k}" aria-label="${n}"></button></div>`).join('')}</div>`;
-    cta=`<button class="btn g press" data-act="obNext">나중에</button><button class="btn p press" data-act="obNotify">알림 받기</button>`;
+    cta=ns==='granted'?`<button class="btn p press" data-act="obNext">다음</button>`:`<button class="btn g press" data-act="obNext">나중에</button><button class="btn p press" data-act="obNotify" ${ns==='needinstall'||ns==='unsupported'?'disabled':''}>알림 허용하기</button>`;
   }else if(s==='done'){
     const c=crewOf(ob.crew);
     body=`<div style="display:grid;place-items:center;margin:30px 0 24px">${ICON('check',130,'check-pop')}</div><h2 style="text-align:center">${c.name}님,<br>준비를 마쳤어요</h2><p class="lead" style="text-align:center">이제 가뿐하게 시작해봐요</p>
@@ -218,7 +241,7 @@ let tab='today',logSeg='meal',logDate=today(),wRange=30;
 const TABS=[['today','홈','M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z'],['shot','샷','M14.5 3.5l6 6M17.5 6.5l-9.5 9.5-3 1 1-3L15.5 4.5M8 16l-4.5 4.5M11 9l4 4'],['log','기록','M6 3h9l4 4v14H6zM9 12h7M9 16h5'],['crew','크루','M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a3 3 0 1 0 0-6M2 21c0-4 3-7 7-7s7 3 7 7M17 14c3 0 5 3 5 6'],['my','마이','M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM3 22c0-5 4-8 9-8s9 3 9 8']];
 function render(){
   const m=M();document.body.classList.toggle('obm',!(G.me&&m&&m.onboarded));
-  if(!G.me||!m||!m.onboarded){if(!G.intro&&ob.step==='crew')ob.step='intro';renderOb();return}
+  if(!G.me||!m||!m.onboarded){if(!G.intro&&ob.step===OBSTEPS[0])ob.step='intro';renderOb();return}
   const a=$('#app');
   const v={today:vToday,shot:vShot,log:vLog,crew:vCrew,my:vMy}[tab]();
   a.innerHTML=`<div class="scr">${v}</div><nav class="tabbar" id="tabbar">${TABS.map(([k,n,d])=>k==='fab'?`<button class="fab" data-act="fab" id="t-fab" aria-label="기록하기"><span><svg width="26" height="26" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/></svg></span></button>`:`<button class="${(tab===k||(k==='today'&&tab==='log'&&false))?'on':''}" data-act="tab" data-t="${k}" id="tab-${k}"><svg width="24" height="24" viewBox="0 0 24 24"><path d="${d}" fill="${tab===k?'currentColor':'none'}" fill-opacity="${tab===k?.15:0}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>${n}</button>`).join('')}</nav>`;
@@ -403,7 +426,7 @@ function vMy(){
   <div class="sec"><button class="card press row" data-act="recap" style="width:100%;text-align:left">${ICON('chart',44)}<div class="grow"><b>위클리 리캡</b><div class="cap">이번 주와 지난주를 비교해요</div></div>${CHEV}</button></div>
   <div class="sec"><div class="card"><div class="ch">${ICON('medal',30)}<h3>마일스톤</h3><span class="cap">${bd.filter(b=>b.on).length}/${bd.length}</span></div><div class="badges">${bd.map(b=>`<div class="${b.on?'':'off'}">${ICON(b.ic,48)}${b.n}</div>`).join('')}</div></div></div>
   <div class="sec"><div class="card" style="padding-top:8px;padding-bottom:8px">
-    ${[['notifs','bell','알림함',unread?unread+'개 안 읽음':''],['editPlan','pen','샷 데이와 펜 계획',`${DOW[m.shotDay]}요일`],['editGoal','target','목표 설정',`${s.kcal}kcal · 물 ${s.water}잔`],['clinic','clinic','병원 일정',m.clinic.next?fmtS(m.clinic.next):''],['notifSet','bell','알림 설정',''],['privacy','lock','크루 공개 범위',s.shareKg?'kg까지':'감량률만']].map(([a,ic,n,r])=>`<button class="li press" data-act="${a}"><div class="ico-bg">${ICON(ic,30)}</div><span class="t grow">${n}</span><span class="cap">${esc(r)}</span>${CHEV}</button>`).join('')}</div></div>
+    ${[...(WEB?[['installSheet','sparkle','홈 화면에 추가',IS_STANDALONE()?'추가함':'']]:[]),['notifs','bell','알림함',unread?unread+'개 안 읽음':''],['editPlan','pen','샷 데이와 펜 계획',`${DOW[m.shotDay]}요일`],['editGoal','target','목표 설정',`${s.kcal}kcal · 물 ${s.water}잔`],['clinic','clinic','병원 일정',m.clinic.next?fmtS(m.clinic.next):''],['notifSet','bell','알림 설정',''],['privacy','lock','크루 공개 범위',s.shareKg?'kg까지':'감량률만']].map(([a,ic,n,r])=>`<button class="li press" data-act="${a}"><div class="ico-bg">${ICON(ic,30)}</div><span class="t grow">${n}</span><span class="cap">${esc(r)}</span>${CHEV}</button>`).join('')}</div></div>
   <div class="sec"><div class="card" style="padding-top:8px;padding-bottom:8px">
     ${[['replayTour','sparkle','가이드 다시 보기'],['backup','shield','기록 백업·불러오기'],['switchCrew','crew','다른 크루원으로 바꾸기']].map(([a,ic,n])=>`<button class="li press" data-act="${a}"><div class="ico-bg">${ICON(ic,30)}</div><span class="t grow">${n}</span>${CHEV}</button>`).join('')}</div></div>
   <p class="note">가뿐은 마운자로(터제파타이드) 사용을 기록하고 습관을 돕는 앱이에요. 진단이나 처방을 대신하지 않아요. 용량과 증상은 처방한 의료진과 상의해요.<br><br>가뿐 v1.0 · ${dbState==='on'?'크루 동기화 켜짐':'이 기기에 저장 중'}</p>`;
@@ -468,7 +491,7 @@ function pickPhoto(capture){const i=document.createElement('input');i.type='file
 function sheetLens(){
   openSheet(`<div style="display:grid;place-items:center;margin:10px 0">${ICON('camera',96,'float')}</div><h3 style="text-align:center">밀 렌즈</h3><p class="sub" style="text-align:center">음식이나 영양성분표를 찍으면<br>AI가 읽고 칼로리와 영양소를 계산해요</p>
     <div style="display:grid;gap:8px;margin-top:20px"><button class="btn p press" id="lensCam">카메라로 찍기</button><button class="btn s press" id="lensLib">앨범에서 고르기</button><button class="btn g press" data-act="mealSearch">사진 없이 검색해서 기록</button></div>
-    ${sampleNS?'':'<p class="cap" style="text-align:center;margin-top:14px">AI 분석은 claude.ai에서 열었을 때 켜져요. 지금은 사진과 함께 직접 입력할 수 있어요</p>'}`,el=>{$('#lensCam').onclick=()=>pickPhoto(true);$('#lensLib').onclick=()=>pickPhoto(false)});
+    ${sampleNS?'':WEB?'<p class="cap" style="text-align:center;margin-top:14px">영양성분표가 보이게 찍으면 숫자를 자동으로 읽어요.<br>일반 음식 사진은 검색해서 더해요</p>':''}`,el=>{$('#lensCam').onclick=()=>pickPhoto(true);$('#lensLib').onclick=()=>pickPhoto(false)});
 }
 async function toJpeg(file,max,q){const url=URL.createObjectURL(file);const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});const k=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const g=c.getContext('2d');if(max<=200){const s=Math.min(img.width,img.height);c.width=c.height=max;g.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,max,max)}else g.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q));return{blob,url:c.toDataURL('image/jpeg',q)}}
 function autoSlot(){const h=new Date().getHours();return h<10?'아침':h<15?'점심':h<21?'저녁':'간식'}
@@ -485,6 +508,14 @@ async function analyze(file){
 음식이 아니면 items를 빈 배열로 둬요.`;
       res=await sampleNS.json(prompt,{images:[big.blob],modelTier:'default'});
     }catch(e){err=e?.code||'fail'}
+  }else if(WEB){
+    try{$('#scanT')&&($('#scanT').textContent='영양성분표 글자를 읽고 있어요');
+      if(!window.Tesseract)await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
+      const out=await Tesseract.recognize(big.blob,'kor+eng',{logger:x=>{const e=$('#scanS');if(e&&x.status==='recognizing text')e.textContent=`글자를 읽는 중이에요 ${Math.round(x.progress*100)}%`}});
+      const t=(out.data.text||'').replace(/\s+/g,' ');const num=re=>{const mm=t.match(re);return mm?parseFloat(mm[1].replace(',','')):0};
+      const kcal=num(/(?:열량|칼로리|에너지|kcal)[^0-9]{0,8}([0-9][0-9,.]*)/i)||num(/([0-9][0-9,.]*)\s*kcal/i),p=num(/단백질[^0-9]{0,6}([0-9.]+)/),c=num(/탄수화물[^0-9]{0,6}([0-9.]+)/),f=num(/지방[^0-9]{0,6}([0-9.]+)/);
+      if(kcal||p)res={dish:'영양성분표',items:[{name:'영양성분표에서 읽은 음식',amount:'표시 기준',kcal,protein:p,carbs:c,fat:f}],label:`열량 ${kcal}kcal · 단백질 ${p}g · 탄수화물 ${c}g · 지방 ${f}g`,confidence:'mid',tip:'표시된 1회 제공량 기준이에요. 먹은 양에 맞게 고쳐요.'};else err='nolabel'}
+    catch(e){err='ocr'}
   }else err='none';
   clearInterval(iv);
   const items=(res&&Array.isArray(res.items)?res.items:[]).map(x=>({name:String(x.name||'음식'),amount:String(x.amount||''),kcal:+x.kcal||0,p:+x.protein||0,c:+x.carbs||0,f:+x.fat||0}));
@@ -492,7 +523,7 @@ async function analyze(file){
 }
 function mealReview(o){
   const m=M();let slot=autoSlot();let items=o.items.length?o.items:[];
-  const draw=()=>{const T=k=>Math.round(sum(items,x=>x[k]));return `<div class="row" style="gap:14px;margin-top:4px">${o.img?`<img class="thumb" src="${esc(o.img)}" alt="" style="width:72px;height:72px;border-radius:18px">`:`<div class="thumb" style="width:72px;height:72px;border-radius:18px">${ICON('bowl',44)}</div>`}<div class="grow"><h3 style="margin:0">${o.ai?esc(o.dish||'분석 결과'):'직접 입력해요'}</h3><p class="sub" style="margin:2px 0 0">${o.ai?`밀 렌즈가 읽었어요${o.conf==='low'?' · 정확도 낮음':''}`:o.err==='none'?'AI 분석이 꺼져 있어요':o.err?'분석하지 못했어요. 직접 입력해요':''}</p></div></div>
+  const draw=()=>{const T=k=>Math.round(sum(items,x=>x[k]));return `<div class="row" style="gap:14px;margin-top:4px">${o.img?`<img class="thumb" src="${esc(o.img)}" alt="" style="width:72px;height:72px;border-radius:18px">`:`<div class="thumb" style="width:72px;height:72px;border-radius:18px">${ICON('bowl',44)}</div>`}<div class="grow"><h3 style="margin:0">${o.ai?esc(o.dish||'분석 결과'):'직접 입력해요'}</h3><p class="sub" style="margin:2px 0 0">${o.ai?`밀 렌즈가 읽었어요${o.conf==='low'?' · 정확도 낮음':''}`:o.err==='nolabel'?'영양성분표를 찾지 못했어요. 음식을 검색해서 더해요':o.err==='none'?'AI 분석이 꺼져 있어요':o.err?'분석하지 못했어요. 직접 입력해요':''}</p></div></div>
     ${o.label?`<div class="ai" style="margin-top:12px;font-size:13px"><b>영양성분표에서 읽었어요</b>\n${esc(o.label)}</div>`:''}
     <div class="macro"><div><b class="num">${T('kcal')}</b><span>kcal</span></div><div><b class="num">${T('p')}g</b><span>단백질</span></div><div><b class="num">${T('c')}g</b><span>탄수화물</span></div></div>
     <div style="margin-top:10px">${items.map((x,i)=>`<div class="found"><div class="grow"><input class="box" style="min-height:40px;padding:8px 10px;font-weight:600" value="${esc(x.name)}" data-i="${i}" data-f="name" aria-label="음식명">${x.amount?`<div class="cap" style="margin-top:2px">${esc(x.amount)}</div>`:''}</div><input class="box num" inputmode="numeric" value="${Math.round(x.kcal)}" data-i="${i}" data-f="kcal" aria-label="칼로리" style="min-height:40px;padding:8px"><span class="cap">kcal</span><input class="box num" inputmode="numeric" value="${Math.round(x.p)}" data-i="${i}" data-f="p" aria-label="단백질" style="min-height:40px;padding:8px;width:52px"><span class="cap">g</span><button class="mini" data-del="${i}" aria-label="빼기">${X}</button></div>`).join('')}</div>
@@ -581,7 +612,7 @@ function aiWeekPrompt(){const m=M(),ws=weekStart();const lines=Array.from({lengt
 let swReg=null;
 async function askPerm(){try{if('serviceWorker' in navigator&&!swReg)swReg=await navigator.serviceWorker.register('sw.js').catch(()=>null)}catch(e){}
   try{if(!('Notification' in window))throw 0;const p=await Notification.requestPermission();if(p==='granted'){toast('휴대폰 알림을 켰어요','bell');return true}}catch(e){}
-  toast('이 화면에서는 앱 안 배너로 알려드려요','bell');return false}
+  if(IS_IOS&&!IS_STANDALONE())toast('홈 화면에 추가한 가뿐에서 켤 수 있어요','bell');else if(('Notification' in window)&&Notification.permission==='denied')toast('설정에서 알림을 켜주세요','bell');else toast('이 화면에서는 앱 안 배너로 알려드려요','bell');return false}
 function notify(title,body,ic='bell',preview){const m=M();if(!preview){m.notifs.unshift({id:uid(),t:Date.now(),title,body,ic,read:false});m.notifs=m.notifs.slice(0,60);save(false)}banner(title,body,ic);
   try{if('Notification' in window&&Notification.permission==='granted'){if(swReg)swReg.showNotification(title,{body,icon:'icon-192.png',badge:'icon-192.png',tag:title});else new Notification(title,{body,icon:'icon-192.png'})}}catch(e){}
   if(tab==='today')render()}
@@ -620,8 +651,11 @@ function startTour(i=0){if(tab!=='today'){tab='today';render()}const old=$('.tou
 function openLog(){while(pages.length){const p=pages.pop();p.el.remove()}tab='log';scrollTo(0,0);render()}
 function redrawLog(){document.querySelectorAll('[data-chart]').forEach(c=>{charts.get(c)?.disconnect();charts.delete(c)});render()}
 const ACT={
-  obSkipIntro(){G.intro=true;ob.step='crew';renderOb()},
-  obNextSlide(){const sl=$('#slides'),i=Math.round(sl.scrollLeft/sl.clientWidth);if(i>=SLIDES.length-1){G.intro=true;ob.step='crew';renderOb()}else sl.scrollTo({left:(i+1)*sl.clientWidth,behavior:'smooth'})},
+  obSkipIntro(){G.intro=true;ob.step=OBSTEPS[0];renderOb()},
+  osTab(b){osTab=b.dataset.v;b.closest('.sheet')?ACT.installSheet():renderOb()},
+  async doInstall(){if(!installEvt)return;installEvt.prompt();const r=await installEvt.userChoice.catch(()=>({}));installEvt=null;if(r.outcome==='accepted'){ob.installed=true;toast('홈 화면에 추가했어요','check')}$('#sheet.on')?ACT.installSheet():renderOb()},
+  installSheet(){openSheet(`<h3>홈 화면에 추가</h3><p class="sub">앱처럼 바로 열고 알림을 받아요</p>${installGuide()}<div class="acts"><button class="btn p press" data-act="closeSheet">확인</button></div>`)},
+  obNextSlide(){const sl=$('#slides'),i=Math.round(sl.scrollLeft/sl.clientWidth);if(i>=SLIDES.length-1){G.intro=true;ob.step=OBSTEPS[0];renderOb()}else sl.scrollTo({left:(i+1)*sl.clientWidth,behavior:'smooth'})},
   obBack(){const i=OBSTEPS.indexOf(ob.step);ob.step=i>0?OBSTEPS[i-1]:'intro';renderOb()},
   async obCrew(b){ob.crew=b.dataset.id;haptic();renderOb();
     // 다른 기기에서 이미 설정했다면 이어서 쓰기
@@ -636,7 +670,7 @@ const ACT={
   stPen(b){const s=ob.stages[+b.dataset.i];s.pens=Math.max(1,s.pens+ +b.dataset.v);renderOb()},
   stAdd(){const l=ob.stages[ob.stages.length-1];ob.stages.push({mg:Math.min(15,(l?.mg||0)+2.5),pens:4});renderOb();setTimeout(()=>scrollTo({top:document.body.scrollHeight,behavior:'smooth'}),50)},
   obSw(b){const k=b.dataset.k;obSw[k]=!obSw[k];b.classList.toggle('on')},
-  async obNotify(){await askPerm();ob.step='done';renderOb()},
+  async obNotify(){await askPerm();renderOb();if(notifState()==='granted')setTimeout(()=>{if(ob.step==='notify'){ob.step='done';renderOb()}},900)},
   obFinish(){finishOb();startSync()},
   tab(b){tab=b.dataset.t;scrollTo(0,0);render()},
   fab(){sheetFab()},
@@ -684,10 +718,19 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#sheet.on'))c
 
 /* ========== 크루 동기화 (db) ========== */
 let db=null,dbState='wait',unsubs=[],syncT=null,writing=false,dirty=false;
-async function fetchRemote(id){if(!db)return null;try{const s=await db.doc('logs/'+id).get();return s.exists?s.data().m:null}catch(e){return null}}
+/* 홈 화면 설치 버전(GitHub Pages): Supabase로 크루 상태·응원만 공유해요. 상세 기록은 기기에만 남아요 */
+const WEB=!window.claude?.use;const SBC=window.GAPPUN_SB||{};
+function makeSbDb(){if(!SBC.url||!SBC.key)return null;const base=SBC.url.replace(/\/$/,'')+'/rest/v1/gappun_kv';const H={apikey:SBC.key,Authorization:'Bearer '+SBC.key,'Content-Type':'application/json'};
+  const get=async q=>{const r=await fetch(base+'?'+q,{headers:H});if(!r.ok)throw{code:'unavailable'};return r.json()};
+  const put=async(path,data)=>{const r=await fetch(base+'?on_conflict=path',{method:'POST',headers:{...H,Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({path,data,updated_at:new Date().toISOString()})});if(!r.ok)throw{code:'invalid_argument'}};
+  return{doc:p=>({get:async()=>{const r=await get('select=data&path=eq.'+encodeURIComponent(p));return{exists:!!r[0],data:()=>r[0]?.data}},set:d=>put(p,d)}),
+    collection:c=>{const q={f:[],lim:50};const api={where(f,op,v){q.f.push([f,v]);return api},orderBy(){return api},limit(n){q.lim=n;return api},
+      add:d=>put(c+'/'+uid().replace(/[^a-z0-9]/g,''),d),
+      onSnapshot(next,err){const run=async()=>{try{const r=await get(`select=path,data&path=like.${encodeURIComponent(c)}/*&order=updated_at.desc&limit=${q.lim}`);const docs=r.filter(x=>q.f.every(([f,v])=>x.data?.[f]===v)).map(x=>({id:x.path.split('/')[1],exists:true,data:()=>x.data}));next({docs,size:docs.length,empty:!docs.length,metadata:{fromCache:false}})}catch(e){err&&err({code:'unavailable'})}};run();const iv=setInterval(()=>{if(!document.hidden)run()},20000);return()=>clearInterval(iv)}};return api}}}
+async function fetchRemote(id){if(!db||WEB)return null;try{const s=await db.doc('logs/'+id).get();return s.exists?s.data().m:null}catch(e){return null}}
 function scheduleSync(){if(!db||!G.me)return;dirty=true;clearTimeout(syncT);syncT=setTimeout(pushSync,2500)}
 async function pushSync(){if(writing||!dirty||!db)return;writing=true;dirty=false;const m=M();
-  try{await db.doc('crew/'+m.id).set(summary(m));const copy=JSON.parse(JSON.stringify(m));copy.notifs=[];copy.fired={};const cut=add(today(),-14);copy.meals.forEach(x=>{if(x.d<cut)delete x.img});let body={m:copy,at:Date.now()};if(JSON.stringify(body).length>240000){copy.meals.forEach(x=>delete x.img);body={m:copy,at:Date.now()}}await db.doc('logs/'+m.id).set(body)}
+  try{await db.doc('crew/'+m.id).set(summary(m));if(WEB){writing=false;return}const copy=JSON.parse(JSON.stringify(m));copy.notifs=[];copy.fired={};const cut=add(today(),-14);copy.meals.forEach(x=>{if(x.d<cut)delete x.img});let body={m:copy,at:Date.now()};if(JSON.stringify(body).length>240000){copy.meals.forEach(x=>delete x.img);body={m:copy,at:Date.now()}}await db.doc('logs/'+m.id).set(body)}
   catch(e){if(e?.code==='invalid_argument'){dbState='ro'}}
   writing=false;if(dirty)scheduleSync()}
 async function sendCheer(to,kind){const m=M();m.cheersSent=(m.cheersSent||0)+1;save(false);const names={heart:'하트',fire:'불꽃',trophy:'트로피',sparkle:'반짝이'};
@@ -697,7 +740,7 @@ function startSync(){
   unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];if(!db||!G.me||!M()?.onboarded)return;
   const m=M();const to=setTimeout(()=>{if(dbState==='wait'){dbState='slow';if(tab==='crew')render()}},10000);
   // 내 기록 원격본이 더 최신이면 가져오기 (다른 기기)
-  db.doc('logs/'+m.id).get().then(s=>{if(s.exists){const r=s.data();if(r.m&&r.at>(m.updatedAt||0)+5000){const keep={notifs:m.notifs,fired:m.fired};G.m[m.id]=Object.assign(defM(m.id),r.m,keep);save(false);render();toast('다른 기기의 기록을 불러왔어요','shield')}}scheduleSync()}).catch(()=>{});
+  if(WEB)scheduleSync();else db.doc('logs/'+m.id).get().then(s=>{if(s.exists){const r=s.data();if(r.m&&r.at>(m.updatedAt||0)+5000){const keep={notifs:m.notifs,fired:m.fired};G.m[m.id]=Object.assign(defM(m.id),r.m,keep);save(false);render();toast('다른 기기의 기록을 불러왔어요','shield')}}scheduleSync()}).catch(()=>{});
   unsubs.push(db.collection('crew').onSnapshot(snap=>{clearTimeout(to);dbState='on';snap.docs.forEach(d=>{if(d.id!==G.me)CD[d.id]=d.data()});if(!pages.length&&(tab==='crew'||tab==='today'))render()},e=>{clearTimeout(to);dbState='off'}));
   unsubs.push(db.collection('cheers').where('to','==',m.id).orderBy('ts','desc').limit(20).onSnapshot(snap=>{const me=M();const fresh=snap.docs.map(d=>d.data()).filter(c=>c.ts>(me.cheerSeen||0)).sort((a,b)=>a.ts-b.ts);if(!fresh.length)return;const first=!me.cheerSeen;me.cheerSeen=fresh[fresh.length-1].ts;save(false);if(first&&fresh.length>3)return;const names={heart:'하트를',fire:'불꽃을',trophy:'트로피를',sparkle:'반짝이를'};fresh.slice(-3).forEach((c,i)=>setTimeout(()=>notify('크루 응원',`${crewOf(c.from).name}님이 ${names[c.kind]||'응원을'} 보냈어요.`,c.kind||'heart'),i*1500))},()=>{}));
 }
@@ -710,6 +753,6 @@ if(window.claude?.use){
   claude.use('db').then(x=>{db=x;dbState=x?'wait':'off';if(x)startSync();else if(tab==='crew')render()});
   claude.use('sample').then(x=>{sampleNS=x});
   claude.use('downloads').then(x=>{dlNS=x});
-}else dbState='off';
+}else{db=makeSbDb();dbState=db?'wait':'off';if(db)setTimeout(startSync,300)}
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!location.hostname.endsWith('claude.ai')){navigator.serviceWorker.register('sw.js').then(r=>swReg=r).catch(()=>{})}
 }

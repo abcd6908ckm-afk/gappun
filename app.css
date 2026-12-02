@@ -380,3 +380,8 @@ p,.ts,.ai,.cap,.sub,.lead,.d,.nb,.bb,.s{text-wrap:pretty;word-break:keep-all;ove
 .rc b{font-size:15px;font-weight:600;color:var(--ink2)}.rc b.no{color:var(--mute);font-weight:500}
 .rc small{font-size:12px;color:var(--mute);min-height:15px}
 .rc.rec{background:var(--blueS);border-color:var(--blue)}.rc.rec b{color:var(--blue)}
+
+.stp{display:flex;gap:14px;align-items:flex-start;padding:14px 0}
+.stp+.stp{border-top:1px solid var(--line)}
+.stp .no{width:26px;height:26px;border-radius:50%;background:var(--blue);color:#fff;font-size:14px;font-weight:700;display:grid;place-items:center;flex:none;margin-top:1px}
+.stp .tt{font-size:16px;font-weight:600;color:var(--ink2)}.stp .ts{font-size:14px;color:var(--g600);margin-top:2px}
