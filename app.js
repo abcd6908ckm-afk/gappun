@@ -35,8 +35,8 @@ let G={me:null,m:{},intro:false};
 try{const raw=localStorage.getItem(KEY);if(raw)G=Object.assign(G,JSON.parse(raw))}catch(e){}
 const defM=id=>({id,onboarded:false,tour:false,shotDay:null,shotTime:'09:00',stages:[],height:null,startWeight:null,goalWeight:null,weights:[],shots:[],meals:[],moves:[],water:{},signals:{},waist:[],clinic:{next:'',place:'',memo:''},timeOv:{},settings:{kcal:1500,proteinPerKg:1.2,water:8,move:150,shareKg:false,n:{shot:true,pre:true,meal:true,water:true,weigh:true,stock:true,clinic:true}},notifs:[],fired:{},status:'',cheerSeen:0,cheersSent:0,lensCount:0,updatedAt:0});
 const M=()=>G.m[G.me];
-function save(sync=true){const m=M();if(m&&sync)m.updatedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e){trimThumbs();try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e2){}}if(sync)scheduleSync()}
-function trimThumbs(){const m=M();if(!m)return;const cut=add(today(),-21);m.meals.forEach(x=>{if(x.d<cut)delete x.img})}
+function save(sync=true){const m=M();if(m){const c7=add(today(),-7);m.meals.forEach(x=>{if(x.photo&&x.d<c7)delete x.photo})}if(m&&sync)m.updatedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e){trimThumbs();try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e2){}}if(sync)scheduleSync()}
+function trimThumbs(){const m=M();if(!m)return;const cut=add(today(),-21);m.meals.forEach(x=>{if(x.d<cut)delete x.img;if(x.d<add(today(),-7))delete x.photo})}
 
 /* ========== 샷 계산 ========== */
 const seq=m=>m.stages.flatMap(s=>Array(Math.max(0,s.pens|0)).fill(s.mg));
@@ -163,7 +163,7 @@ function installGuide(inline){
   ${osTab==='ios'?'<p class="cap" style="margin-top:12px">사파리에서만 추가할 수 있어요. 카카오톡이나 크롬으로 열었다면 사파리로 다시 열어요.</p>':''}${ob.installed?'<div class="ai" style="margin-top:12px">설치했어요. 홈 화면의 가뿐으로 열어요.</div>':''}`;
 }
 function notifState(){if(!('Notification' in window))return IS_IOS&&!IS_STANDALONE()?'needinstall':'unsupported';return Notification.permission}
-const SLIDES=[['pen','매주 한 번,\n잊지 않게 챙겨요','샷 데이 알림과 펜 재고, 주사 부위까지\n가뿐이 대신 기억해요'],['camera','사진 한 장이면\n식단 기록 끝','밀 렌즈가 음식을 읽고\n칼로리와 단백질을 계산해요'],['trend','몸의 변화를\n한눈에 봐요','체중 흐름과 목표 도달 예상일을\n그래프로 보여줘요'],['crew','크루와 함께라\n더 가뿐해요','재도, 경순, 강민의 오늘을 보고\n서로 응원을 보낼 수 있어요']];
+const SLIDES=[['pen','매주 한 번,\n잊지 않게 챙겨요','샷 데이 알림과 펜 재고, 주사 부위까지\n가뿐이 대신 기억해요'],['camera','사진 찍고 적으면\n식단 기록 끝','음식을 적으면 칼로리를 채워주고\n크루에게 사진으로 공유해요'],['trend','몸의 변화를\n한눈에 봐요','체중 흐름과 목표 도달 예상일을\n그래프로 보여줘요'],['crew','크루와 함께라\n더 가뿐해요','재도, 경순, 강민의 오늘을 보고\n서로 응원을 보낼 수 있어요']];
 function renderOb(){
   const a=$('#app');const s=ob.step;
   if(s==='intro'){
@@ -248,6 +248,7 @@ function render(){
   a.querySelector('.scr').classList.add('enter');
   animate(a);mountCharts(a);
   pages.forEach((p,i)=>renderPage(i));
+  const ri=$('#repImg');if(ri)dayCard().then(c=>{ri.src=c.toDataURL('image/jpeg',.85)}).catch(()=>{});
 }
 
 /* ----- 투데이 ----- */
@@ -279,10 +280,10 @@ function vToday(){
     ${row('goLog" data-seg="signal','face','컨디션',d.sig?(Object.values(d.sig.sym||{}).filter(Boolean).length?`불편한 곳 ${Object.values(d.sig.sym).filter(Boolean).length}개`:'기록했어요'):'몸의 신호를 남겨요',d.sig?['','힘들어요','보통','좋아요'][d.sig.mood||0]||'':'')}
   </div></div>
   <div class="sec"><div class="card"><div class="row"><div class="grow"><div class="k" style="font-size:15px;color:var(--g600)">바디 트렌드</div><div style="font-size:24px;font-weight:700;margin-top:2px">${w?w+'kg':'-'}</div>${lost>0?`<div style="font-size:15px;color:var(--blue);font-weight:600;margin-top:2px">시작보다 ${lost}kg 줄었어요</div>`:''}</div><button class="wbtn" data-act="goLog" data-seg="weight">자세히</button></div><div class="fig" data-chart="spark" style="height:72px;margin-top:12px"></div></div></div>
-  <div class="sec"><div class="card rows"><div class="lh"><h3>크루</h3><button class="more" data-act="tab" data-t="crew">전체${CHEV}</button></div>
-    ${others.map(o=>{const x=CD[o.id];return `<div class="lr"><span class="ic">${av(o.id,'sm',x&&x.today===today())}</span><span class="tx"><div class="tt">${o.name}</div><div class="ts">${esc(crewLine(o.id))}</div></span><button class="wbtn" data-act="cheer" data-to="${o.id}" data-k="heart">응원</button></div>`}).join('')}</div></div>
+  ${WEB?'':`<div class="sec"><div class="card rows"><div class="lh"><h3>크루</h3><button class="more" data-act="tab" data-t="crew">전체${CHEV}</button></div>
+    ${others.map(o=>{const x=CD[o.id];return `<div class="lr"><span class="ic">${av(o.id,'sm',x&&x.today===today())}</span><span class="tx"><div class="tt">${o.name}</div><div class="ts">${esc(crewLine(o.id))}</div></span><button class="wbtn" data-act="cheer" data-to="${o.id}" data-k="heart">응원</button></div>`}).join('')}</div></div>`}
   ${m.clinic.next&&diff(m.clinic.next,today())>=0&&diff(m.clinic.next,today())<=7?`<div class="sec"><div class="card rows">${row('clinic','clinic','병원 방문',`${fmtD(m.clinic.next)} ${esc(m.clinic.place)}`,diff(m.clinic.next,today())===0?'오늘':`D-${diff(m.clinic.next,today())}`)}</div></div>`:''}
-  <div class="sec"><div class="card rows">${row('recap','chart','위클리 리캡','이번 주 기록을 한 장으로 정리했어요','')}${row('mealLens','camera','밀 렌즈','음식 사진으로 칼로리를 계산해요','')}</div></div>`;
+  <div class="sec"><div class="card rows">${row('recap','chart','위클리 리캡','이번 주 기록을 한 장으로 정리했어요','')}${row('shareDay','crew','크루에게 공유','오늘 기록을 이미지로 보내요','')}</div></div>`;
 }
 
 /* ----- 샷 탭 ----- */
@@ -340,10 +341,10 @@ function segMeal(m,d){
   return `<div class="sec"><div class="card"><div class="row">${ring(d.kcal/m.settings.kcal,108,11,left<0?'var(--orange)':'var(--blue)',`<div><div class="cap" style="font-size:12px">${left<0?'초과':'남은'}</div><b class="num" style="font-size:19px">${Math.abs(left).toLocaleString()}</b><div class="cap" style="font-size:11px">kcal</div></div>`)}<div class="grow" style="padding-left:8px">
     ${[['단백질',d.p,pg,'var(--purple)'],['탄수화물',d.c,Math.round(m.settings.kcal*.45/4),'var(--blue)'],['지방',d.f,Math.round(m.settings.kcal*.3/9),'var(--orange)']].map(([n,v,g,c])=>`<div style="margin-bottom:10px"><div class="row" style="font-size:13px;margin-bottom:4px"><span class="grow" style="color:var(--sub);font-weight:600">${n}</span><span class="num cap">${v}/${g}g</span></div><div class="bar" style="height:8px"><i data-w="${Math.min(100,v/g*100)}%" style="background:${c}"></i></div></div>`).join('')}</div></div>
     <div class="ai" style="margin-top:16px" id="mealInsight">${esc(insight)}</div>
-    <button class="btn s sm press" data-act="aiDay" style="margin-top:10px;width:100%">AI 코치에게 피드백 받기</button></div></div>
-  <div class="sec"><div class="btn2"><button class="btn p press" data-act="mealLens">사진으로 기록</button><button class="btn s press" data-act="mealSearch">검색해서 기록</button></div></div>
+    ${WEB?'':`<button class="btn s sm press" data-act="aiDay" style="margin-top:10px;width:100%">AI 코치에게 피드백 받기</button>`}</div></div>
+  <div class="sec"><div class="btn2"><button class="btn p press" data-act="mealLens">사진과 함께 기록</button><button class="btn s press" data-act="mealSearch">글로만 기록</button></div></div>
   <div class="sec"><div class="card"><div class="ch">${ICON('egg',28)}<h3>프로틴 퀵 추가</h3></div><div class="pgrid">${PROTEIN_QUICK.map((f,i)=>`<button class="press" data-act="quickProt" data-i="${i}"><b>${f[0]}</b><span>+${f[2]}g</span></button>`).join('')}</div></div></div>
-  <div class="sec"><div class="card">${SLOTS.map(sl=>{const ms=d.meals.filter(x=>x.slot===sl);return `<div style="padding:4px 0"><div class="row"><b class="grow">${sl}</b><span class="cap num">${Math.round(sum(ms,x=>x.kcal))}kcal</span></div>${ms.map(x=>`<div class="meal">${x.img?`<img class="thumb" src="${esc(x.img)}" alt="">`:`<div class="thumb">${ICON('bowl',30)}</div>`}<div class="grow"><div style="font-weight:600">${esc(x.name)}</div><div class="cap num">${Math.round(x.kcal)}kcal · 단백질 ${Math.round(x.p)}g${x.src==='ai'?' · 밀 렌즈':''}</div></div><button class="mini" data-act="delMeal" data-id="${x.id}" aria-label="삭제">${X}</button></div>`).join('')||`<div class="cap" style="padding:8px 0 10px">기록이 없어요</div>`}</div>`}).join('<div class="hr" style="margin:8px 0"></div>')}</div></div>`;
+  <div class="sec"><div class="card">${SLOTS.map(sl=>{const ms=d.meals.filter(x=>x.slot===sl);return `<div style="padding:4px 0"><div class="row"><b class="grow">${sl}</b><span class="cap num">${Math.round(sum(ms,x=>x.kcal))}kcal</span></div>${ms.map(x=>`<div class="meal">${x.img?`<img class="thumb" src="${esc(x.img)}" alt="">`:`<div class="thumb">${ICON('bowl',30)}</div>`}<div class="grow"><div style="font-weight:600">${esc(x.name)}</div><div class="cap num">${Math.round(x.kcal)}kcal · 단백질 ${Math.round(x.p)}g</div></div><button class="wbtn" data-act="shareMeal" data-id="${x.id}">공유</button><button class="mini" data-act="delMeal" data-id="${x.id}" aria-label="삭제">${X}</button></div>`).join('')||`<div class="cap" style="padding:8px 0 10px">기록이 없어요</div>`}</div>`}).join('<div class="hr" style="margin:8px 0"></div>')}</div></div>`;
 }
 function segMove(m,d){
   const ws=weekStart(logDate),wk=Array.from({length:7},(_,i)=>{const dd=add(ws,i);return{d:dd,min:sum(m.moves.filter(x=>x.d===dd),x=>x.min)}});
@@ -400,11 +401,18 @@ let CD={};// crew data from db
 function crewLine(id){const x=CD[id];if(!x)return '아직 접속 기록이 없어요';if(x.today!==today())return `마지막 활동 ${x.lastActive?relTime(x.lastActive):'-'}`;const p=[];if(x.shotToday)p.push('샷 완료');if(x.meals)p.push(`식단 ${x.meals}회`);if(x.min)p.push(`운동 ${x.min}분`);if(x.water)p.push(`물 ${x.water}잔`);return p.join(' · ')||'오늘 접속했어요'}
 function relTime(ts){const s=(Date.now()-ts)/1000;if(s<60)return '방금';if(s<3600)return Math.floor(s/60)+'분 전';if(s<86400)return Math.floor(s/3600)+'시간 전';return Math.floor(s/86400)+'일 전'}
 function summary(m){const d=day(m),s=shotInfo(m);return{name:crewOf(m.id).name,today:today(),lastActive:Date.now(),meals:d.meals.length,kcal:d.kcal,p:d.p,min:d.min,water:d.water,waterGoal:m.settings.water,weighed:!!d.w,shotToday:m.shots.some(x=>x.d===today()&&!x.pre),shotSt:s.st,nextDue:s.due,mg:s.nextMg,lostPct:lostPct(m),lostKg:m.settings.shareKg&&m.startWeight&&curW(m)?r1(m.startWeight-curW(m)):null,streak:streak(m),weekPts:weekPts(m),weekStart:weekStart(),weekMove:weekMove(m),status:m.status||''}}
-function vCrew(){
+function vCrewWeb(){const m=M(),x=day(m);
+  return `<div class="top"><h1>크루</h1></div>
+  <div class="sec"><div class="card"><div class="k" style="font-size:15px;color:var(--g600)">오늘의 리포트</div><div style="font-size:22px;font-weight:700;margin-top:2px">크루에게 오늘을<br>공유해요</div>
+    <img id="repImg" alt="오늘 리포트 미리보기" class="repimg"><div class="btn2" style="margin-top:16px"><button class="btn p press" data-act="shareDay">오늘 리포트 공유</button></div></div></div>
+  <div class="sec"><div class="card rows"><div class="lh"><h3>오늘 먹은 음식</h3></div>${x.meals.length?x.meals.map(z=>`<div class="lr">${z.img?`<img class="thumb" src="${esc(z.img)}" alt="" style="width:48px;height:48px;border-radius:12px">`:`<span class="ic">${ICON('bowl',36)}</span>`}<span class="tx"><div class="tt">${esc(z.name)}</div><div class="ts">${z.slot} · ${Math.round(z.kcal)}kcal</div></span><button class="wbtn" data-act="shareMeal" data-id="${z.id}">공유</button></div>`).join(''):`<button class="lr" data-act="mealLens"><span class="ic">${ICON('camera',36)}</span><span class="tx"><div class="tt">아직 기록이 없어요</div><div class="ts">사진을 찍고 먹은 음식을 적어요</div></span>${CHEV}</button>`}</div></div>
+  <div class="sec"><div class="card rows"><div class="lh"><h3>우리 크루</h3></div>${CREW.map(c=>`<div class="lr"><span class="ic">${av(c.id,'sm')}</span><span class="tx"><div class="tt">${c.name}${c.id===m.id?' <span class="tag">나</span>':''}</div><div class="ts">${c.id===m.id?'오늘 기록을 공유해요':'단톡방에서 공유를 받아요'}</div></span></div>`).join('')}</div></div>
+  <p class="note">공유하기를 누르면 카카오톡 같은 앱을 골라 크루 단톡방으로 바로 보낼 수 있어요.</p>`}
+function vCrew(){if(WEB)return vCrewWeb();
   const m=M();CD[m.id]=summary(m);
   const ws=weekStart(),list=CREW.map(c=>({...c,x:CD[c.id]})),teamMove=sum(list,c=>c.x&&c.x.weekStart===ws?c.x.weekMove:0),goal=450;
   const rank=[...list].sort((a,b)=>((b.x?.weekStart===ws?b.x.weekPts:0)-(a.x?.weekStart===ws?a.x.weekPts:0)));
-  return `<div class="top"><h1>크루 펄스</h1></div>
+  return `<div class="top"><h1>크루 펄스</h1><button class="wbtn" data-act="shareDay" style="margin-right:8px">오늘 공유</button></div>
   <div class="sec"><div class="card"><div class="row">${ICON('trophy',56,'float')}<div class="grow"><div class="cap">이번 주 크루 미션</div><b style="font-size:18px">함께 운동 ${goal}분 채우기</b></div></div>
     <div class="row" style="margin-top:14px;font-size:14px"><b class="num grow" style="color:var(--blue);font-size:20px">${teamMove}분</b><span class="cap">${Math.min(100,Math.round(teamMove/goal*100))}%</span></div><div class="bar" style="height:12px;margin-top:6px"><i data-w="${Math.min(100,teamMove/goal*100)}%" style="background:var(--blue)"></i></div>
     <div class="row" style="margin-top:12px;gap:6px">${list.map(c=>`<span class="tag n">${c.name} ${c.x?.weekStart===ws?c.x.weekMove:0}분</span>`).join('')}</div></div></div>
@@ -431,7 +439,7 @@ function vMy(){
     ${[['replayTour','sparkle','가이드 다시 보기'],['backup','shield','기록 백업·불러오기'],['switchCrew','crew','다른 크루원으로 바꾸기']].map(([a,ic,n])=>`<button class="li press" data-act="${a}"><div class="ico-bg">${ICON(ic,30)}</div><span class="t grow">${n}</span>${CHEV}</button>`).join('')}</div></div>
   <p class="note">가뿐은 마운자로(터제파타이드) 사용을 기록하고 습관을 돕는 앱이에요. 진단이나 처방을 대신하지 않아요. 용량과 증상은 처방한 의료진과 상의해요.<br><br>가뿐 v1.0 · ${dbState==='on'?'크루 동기화 켜짐':'이 기기에 저장 중'}</p>`;
 }
-function badges(m){const rs=realShots(m).length,st=streak(m),lp=lostPct(m),mv=sum(m.moves,x=>x.min),hydro=Object.values(m.water).filter(v=>v>=m.settings.water).length;return[{ic:'pen',n:'첫 샷',on:rs>=1},{ic:'calendar',n:'한 달 완주',on:rs>=4},{ic:'camera',n:'첫 밀 렌즈',on:m.lensCount>=1},{ic:'fire',n:'7일 연속',on:st>=7},{ic:'trend',n:'−3%',on:lp>=3},{ic:'target',n:'−5%',on:lp>=5},{ic:'trophy',n:'−10%',on:lp>=10},{ic:'dumbbell',n:'운동 1000분',on:mv>=1000},{ic:'drop',n:'물 7일',on:hydro>=7},{ic:'heart',n:'응원 10번',on:m.cheersSent>=10},{ic:'egg',n:'단백질 달성',on:Object.keys(groupBy(m.meals)).some(d=>day(m,d).p>=protGoal(m))},{ic:'face',n:'컨디션 7회',on:Object.keys(m.signals).length>=7}]}
+function badges(m){const rs=realShots(m).length,st=streak(m),lp=lostPct(m),mv=sum(m.moves,x=>x.min),hydro=Object.values(m.water).filter(v=>v>=m.settings.water).length;return[{ic:'pen',n:'첫 샷',on:rs>=1},{ic:'calendar',n:'한 달 완주',on:rs>=4},{ic:'camera',n:'첫 사진 기록',on:m.meals.some(x=>x.img)},{ic:'fire',n:'7일 연속',on:st>=7},{ic:'trend',n:'−3%',on:lp>=3},{ic:'target',n:'−5%',on:lp>=5},{ic:'trophy',n:'−10%',on:lp>=10},{ic:'dumbbell',n:'운동 1000분',on:mv>=1000},{ic:'drop',n:'물 7일',on:hydro>=7},{ic:'heart',n:'공유 10번',on:m.cheersSent>=10},{ic:'egg',n:'단백질 달성',on:Object.keys(groupBy(m.meals)).some(d=>day(m,d).p>=protGoal(m))},{ic:'face',n:'컨디션 7회',on:Object.keys(m.signals).length>=7}]}
 const groupBy=a=>a.reduce((o,x)=>(o[x.d]=1,o),{});
 
 /* ========== 시트들 ========== */
@@ -489,58 +497,66 @@ function sheetFab(){
 let sampleNS=null,dlNS=null;
 function pickPhoto(capture){const i=document.createElement('input');i.type='file';i.accept='image/*';if(capture)i.capture='environment';i.onchange=()=>{const f=i.files[0];if(f)analyze(f)};i.click()}
 function sheetLens(){
-  openSheet(`<div style="display:grid;place-items:center;margin:10px 0">${ICON('camera',96,'float')}</div><h3 style="text-align:center">밀 렌즈</h3><p class="sub" style="text-align:center">음식이나 영양성분표를 찍으면<br>AI가 읽고 칼로리와 영양소를 계산해요</p>
-    <div style="display:grid;gap:8px;margin-top:20px"><button class="btn p press" id="lensCam">카메라로 찍기</button><button class="btn s press" id="lensLib">앨범에서 고르기</button><button class="btn g press" data-act="mealSearch">사진 없이 검색해서 기록</button></div>
-    ${sampleNS?'':WEB?'<p class="cap" style="text-align:center;margin-top:14px">영양성분표가 보이게 찍으면 숫자를 자동으로 읽어요.<br>일반 음식 사진은 검색해서 더해요</p>':''}`,el=>{$('#lensCam').onclick=()=>pickPhoto(true);$('#lensLib').onclick=()=>pickPhoto(false)});
+  openSheet(`<h3>식단 기록</h3><p class="sub">사진을 남기고 먹은 음식을 적어요.<br>크루에게 사진과 함께 공유할 수 있어요</p>
+    <div style="display:grid;place-items:center;margin:28px 0">${ICON('camera',96,'float')}</div>
+    <div class="acts" style="grid-auto-flow:row"><button class="btn p press" id="lensCam">사진 찍기</button><button class="btn s press" id="lensLib">앨범에서 고르기</button><button class="btn g press" data-act="mealSearch">사진 없이 기록하기</button></div>`,el=>{$('#lensCam').onclick=()=>pickPhoto(true);$('#lensLib').onclick=()=>pickPhoto(false)});
 }
 async function toJpeg(file,max,q){const url=URL.createObjectURL(file);const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});const k=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const g=c.getContext('2d');if(max<=200){const s=Math.min(img.width,img.height);c.width=c.height=max;g.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,max,max)}else g.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q));return{blob,url:c.toDataURL('image/jpeg',q)}}
 function autoSlot(){const h=new Date().getHours();return h<10?'아침':h<15?'점심':h<21?'저녁':'간식'}
 async function analyze(file){
-  let big,thumb;try{big=await toJpeg(file,1024,.82);thumb=await toJpeg(file,140,.62)}catch(e){toast('사진을 열 수 없어요. 다른 사진으로 해봐요','camera');return}
-  openSheet(`<div class="scan" id="scanBox"><img src="${big.url}" alt="식단 사진"></div><h3 style="margin-top:18px" id="scanT">음식을 읽고 있어요</h3><p class="sub" id="scanS">재료와 양을 살펴보는 중이에요</p>`);
-  const steps=['재료와 양을 살펴보는 중이에요','영양성분표가 있으면 글자를 읽고 있어요','칼로리와 단백질을 계산하고 있어요'];let si=0;const iv=setInterval(()=>{const s=$('#scanS');if(s)s.textContent=steps[++si%3]},1600);
-  let res=null,err='';
-  if(sampleNS){
-    try{const lim=await sampleNS.limits?.();if(lim&&!lim.images)throw{code:'no_images'};
-      const prompt=`당신은 한국 음식에 밝은 영양 분석가예요. 사진 속 식사를 분석해요. 영양성분표나 포장지 글자가 보이면 글자를 그대로 읽고(OCR) 그 숫자를 우선 사용해요. 1인분 기준으로 보이는 양을 추정해요.
-반드시 아래 JSON만 출력해요. 다른 글은 쓰지 않아요.
-{"dish":"대표 음식 이름(한국어)","items":[{"name":"음식명","amount":"추정 양","kcal":숫자,"protein":숫자,"carbs":숫자,"fat":숫자}],"label":"읽은 영양성분표 글자 요약, 없으면 빈 문자열","confidence":"high|mid|low","tip":"마운자로로 체중 관리 중인 사람에게 주는 40자 이내 한 줄 조언, 해요체"}
-음식이 아니면 items를 빈 배열로 둬요.`;
-      res=await sampleNS.json(prompt,{images:[big.blob],modelTier:'default'});
-    }catch(e){err=e?.code||'fail'}
-  }else if(WEB){
-    try{$('#scanT')&&($('#scanT').textContent='영양성분표 글자를 읽고 있어요');
-      if(!window.Tesseract)await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
-      const out=await Tesseract.recognize(big.blob,'kor+eng',{logger:x=>{const e=$('#scanS');if(e&&x.status==='recognizing text')e.textContent=`글자를 읽는 중이에요 ${Math.round(x.progress*100)}%`}});
-      const t=(out.data.text||'').replace(/\s+/g,' ');const num=re=>{const mm=t.match(re);return mm?parseFloat(mm[1].replace(',','')):0};
-      const kcal=num(/(?:열량|칼로리|에너지|kcal)[^0-9]{0,8}([0-9][0-9,.]*)/i)||num(/([0-9][0-9,.]*)\s*kcal/i),p=num(/단백질[^0-9]{0,6}([0-9.]+)/),c=num(/탄수화물[^0-9]{0,6}([0-9.]+)/),f=num(/지방[^0-9]{0,6}([0-9.]+)/);
-      if(kcal||p)res={dish:'영양성분표',items:[{name:'영양성분표에서 읽은 음식',amount:'표시 기준',kcal,protein:p,carbs:c,fat:f}],label:`열량 ${kcal}kcal · 단백질 ${p}g · 탄수화물 ${c}g · 지방 ${f}g`,confidence:'mid',tip:'표시된 1회 제공량 기준이에요. 먹은 양에 맞게 고쳐요.'};else err='nolabel'}
-    catch(e){err='ocr'}
-  }else err='none';
-  clearInterval(iv);
-  const items=(res&&Array.isArray(res.items)?res.items:[]).map(x=>({name:String(x.name||'음식'),amount:String(x.amount||''),kcal:+x.kcal||0,p:+x.protein||0,c:+x.carbs||0,f:+x.fat||0}));
-  mealReview({img:thumb.url,dish:res?.dish?String(res.dish):'',items,tip:res?.tip?String(res.tip):'',label:res?.label?String(res.label):'',conf:res?.confidence,ai:!!items.length,err});
+  let photo,thumb;try{photo=await toJpeg(file,720,.78);thumb=await toJpeg(file,140,.62)}catch(e){toast('사진을 열 수 없어요. 다른 사진으로 해봐요','camera');return}
+  closeSheet();setTimeout(()=>mealReview({img:thumb.url,photo:photo.url}),300);
 }
 function mealReview(o){
-  const m=M();let slot=autoSlot();let items=o.items.length?o.items:[];
-  const draw=()=>{const T=k=>Math.round(sum(items,x=>x[k]));return `<div class="row" style="gap:14px;margin-top:4px">${o.img?`<img class="thumb" src="${esc(o.img)}" alt="" style="width:72px;height:72px;border-radius:18px">`:`<div class="thumb" style="width:72px;height:72px;border-radius:18px">${ICON('bowl',44)}</div>`}<div class="grow"><h3 style="margin:0">${o.ai?esc(o.dish||'분석 결과'):'직접 입력해요'}</h3><p class="sub" style="margin:2px 0 0">${o.ai?`밀 렌즈가 읽었어요${o.conf==='low'?' · 정확도 낮음':''}`:o.err==='nolabel'?'영양성분표를 찾지 못했어요. 음식을 검색해서 더해요':o.err==='none'?'AI 분석이 꺼져 있어요':o.err?'분석하지 못했어요. 직접 입력해요':''}</p></div></div>
-    ${o.label?`<div class="ai" style="margin-top:12px;font-size:13px"><b>영양성분표에서 읽었어요</b>\n${esc(o.label)}</div>`:''}
-    <div class="macro"><div><b class="num">${T('kcal')}</b><span>kcal</span></div><div><b class="num">${T('p')}g</b><span>단백질</span></div><div><b class="num">${T('c')}g</b><span>탄수화물</span></div></div>
-    <div style="margin-top:10px">${items.map((x,i)=>`<div class="found"><div class="grow"><input class="box" style="min-height:40px;padding:8px 10px;font-weight:600" value="${esc(x.name)}" data-i="${i}" data-f="name" aria-label="음식명">${x.amount?`<div class="cap" style="margin-top:2px">${esc(x.amount)}</div>`:''}</div><input class="box num" inputmode="numeric" value="${Math.round(x.kcal)}" data-i="${i}" data-f="kcal" aria-label="칼로리" style="min-height:40px;padding:8px"><span class="cap">kcal</span><input class="box num" inputmode="numeric" value="${Math.round(x.p)}" data-i="${i}" data-f="p" aria-label="단백질" style="min-height:40px;padding:8px;width:52px"><span class="cap">g</span><button class="mini" data-del="${i}" aria-label="빼기">${X}</button></div>`).join('')}</div>
-    <div class="row" style="gap:8px;margin-top:10px"><input id="fq" class="box" placeholder="음식 검색해서 더하기 (예: 현미밥)"></div><div id="fqr" class="chips" style="margin-top:8px"></div>
-    ${o.tip?`<div class="ai" style="margin-top:12px">${ICON('sparkle',18)} ${esc(o.tip)}</div>`:''}
-    <div class="fld"><label>언제 먹었나요?</label><div class="chips">${SLOTS.map(s=>`<button class="chip ${s===slot?'on':''}" data-slot="${s}">${s}</button>`).join('')}</div></div>
-    <div class="acts"><button class="btn g press" data-act="closeSheet">닫기</button><button class="btn p press" id="mlSave" ${items.length?'':'disabled'}>기록하기</button></div>`};
-  openSheet(draw(),function bind(el){
-    const re=()=>{const q=$('#fq')?.value||'';el.innerHTML=SNAV()+draw();bind(el);if(q){$('#fq').value=q;$('#fq').dispatchEvent(new Event('input'))}};
-    el.querySelectorAll('input[data-f]').forEach(i=>i.oninput=()=>{const x=items[+i.dataset.i];x[i.dataset.f]=i.dataset.f==='name'?i.value:+i.value||0;const T=k=>Math.round(sum(items,z=>z[k]));const mb=el.querySelectorAll('.macro b');mb[0].textContent=T('kcal');mb[1].textContent=T('p')+'g'});
-    el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{items.splice(+b.dataset.del,1);re()});
-    el.querySelectorAll('[data-slot]').forEach(b=>b.onclick=()=>{slot=b.dataset.slot;el.querySelectorAll('[data-slot]').forEach(z=>z.classList.toggle('on',z===b))});
-    $('#fq').oninput=e=>{const q=e.target.value.trim();$('#fqr').innerHTML=q?FOODS.filter(f=>f[0].includes(q)).slice(0,8).map((f,i)=>`<button class="chip" data-food="${FOODS.indexOf(f)}">${esc(f[0])} ${f[1]}</button>`).join('')+`<button class="chip" data-custom="1">"${esc(q)}" 직접 추가</button>`:'';$('#fqr').querySelectorAll('[data-food]').forEach(b=>b.onclick=()=>{const f=FOODS[+b.dataset.food];items.push({name:f[0],amount:'',kcal:f[1],p:f[2],c:f[3],f:f[4]});$('#fq').value='';re()});const cu=$('#fqr [data-custom]');if(cu)cu.onclick=()=>{items.push({name:q,amount:'',kcal:0,p:0,c:0,f:0});$('#fq').value='';re()}};
-    $('#mlSave').onclick=()=>{const name=items.length===1?items[0].name:(o.dish||items.map(x=>x.name).slice(0,2).join(', ')+(items.length>2?` 외 ${items.length-2}개`:''));m.meals.push({id:uid(),d:tab==='log'?logDate:today(),slot,name,kcal:sum(items,x=>x.kcal),p:sum(items,x=>x.p),c:sum(items,x=>x.c),f:sum(items,x=>x.f),img:o.img||'',src:o.ai?'ai':'manual',ts:Date.now()});if(o.ai)m.lensCount=(m.lensCount||0)+1;save();closeSheet();render();toast(`${slot} 식단을 기록했어요`,'bowl')};
+  const m=M();const f={name:'',kcal:'',p:'',c:0,fat:0,slot:autoSlot(),memo:''};
+  openSheet(`<h3>무엇을 먹었나요?</h3><p class="sub">음식을 적으면 칼로리를 채워드려요.<br>직접 고쳐도 돼요</p>
+    ${o.photo?`<img src="${esc(o.photo)}" alt="식단 사진" class="mphoto">`:''}
+    <div class="fld"><label for="mN">음식</label><input id="mN" class="inp" style="font-size:22px" placeholder="예: 닭가슴살 샐러드" autocomplete="off"></div>
+    <div id="mS" class="chips" style="margin-top:10px"></div>
+    <div class="btn2" style="margin-top:4px"><div class="fld"><label for="mK">칼로리</label><div class="unitwrap"><input id="mK" class="inp num" inputmode="numeric" placeholder="0"><span class="u">kcal</span></div></div><div class="fld"><label for="mP">단백질</label><div class="unitwrap"><input id="mP" class="inp num" inputmode="decimal" placeholder="0"><span class="u">g</span></div></div></div>
+    <div class="fld"><label>언제 먹었나요?</label><div class="mo" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-top:0">${SLOTS.map(x=>`<button class="${x===f.slot?'on':''}" data-slot="${x}">${x}</button>`).join('')}</div></div>
+    <div class="fld"><label for="mM">한 줄 메모 (크루 공유에 함께 보여요)</label><input id="mM" class="box" maxlength="40" placeholder="예: 오늘은 천천히 먹었어요"></div>
+    <div class="acts"><button class="btn g press" data-act="closeSheet">닫기</button><button class="btn p press" id="mlSave" disabled>기록하기</button></div>`,el=>{
+    const N=$('#mN'),K=$('#mK'),Pp=$('#mP'),btn=$('#mlSave');
+    const chk=()=>{btn.disabled=!N.value.trim()};
+    N.oninput=()=>{const q=N.value.trim();chk();$('#mS').innerHTML=q?FOODS.filter(x=>x[0].includes(q)||q.includes(x[0].split(' ')[0])).slice(0,6).map(x=>`<button class="chip" data-food="${FOODS.indexOf(x)}">${esc(x[0])} · ${x[1]}kcal</button>`).join(''):'';$('#mS').querySelectorAll('[data-food]').forEach(b=>b.onclick=()=>{const x=FOODS[+b.dataset.food];N.value=x[0];K.value=x[1];Pp.value=x[2];f.c=x[3];f.fat=x[4];$('#mS').innerHTML='';chk();haptic()})};
+    el.querySelectorAll('[data-slot]').forEach(b=>b.onclick=()=>{f.slot=b.dataset.slot;el.querySelectorAll('[data-slot]').forEach(z=>z.classList.toggle('on',z===b))});
+    btn.onclick=()=>{const meal={id:uid(),d:tab==='log'?logDate:today(),slot:f.slot,name:N.value.trim(),kcal:+K.value||0,p:+Pp.value||0,c:f.c,f:f.fat,img:o.img||'',photo:o.photo||'',memo:$('#mM').value.trim(),src:'manual',ts:Date.now()};
+      m.meals.push(meal);save();render();haptic();
+      openSheet(`<div style="display:grid;place-items:center;margin-top:20px">${ICON('check',88,'check-pop')}</div><h3 style="text-align:center">${esc(meal.slot)} 식단을 기록했어요</h3><p class="sub" style="text-align:center">${esc(meal.name)} · ${meal.kcal}kcal · 단백질 ${meal.p}g</p>
+        ${meal.photo?`<img src="${esc(meal.photo)}" alt="" class="mphoto">`:''}
+        <div class="ai" style="margin-top:16px">크루 단톡방에 사진과 함께 보내면 서로 식단을 볼 수 있어요.</div>
+        <div class="acts"><button class="btn g press" data-act="closeSheet">닫기</button><button class="btn p press" data-act="shareMeal" data-id="${meal.id}">크루에게 공유</button></div>`)};
+    setTimeout(()=>N.focus(),400);
   });
 }
-function sheetMealSearch(){mealReview({img:'',dish:'',items:[],ai:false,err:''})}
+function sheetMealSearch(){mealReview({img:'',photo:''})}
+
+/* ----- 크루 공유 (사진 카드 + 공유하기) ----- */
+const loadImg=src=>new Promise(ok=>{if(!src)return ok(null);const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=src});
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function cover(g,img,x,y,w,h,r){g.save();rr(g,x,y,w,h,r);g.clip();const s=Math.max(w/img.width,h/img.height),iw=img.width*s,ih=img.height*s;g.drawImage(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);g.restore()}
+const FF='"Spoqa Han Sans Neo",sans-serif';
+async function cardBase(h){try{await document.fonts.load(`700 40px ${FF}`);await document.fonts.load(`400 40px ${FF}`)}catch(e){}const c=document.createElement('canvas');c.width=1080;c.height=h;const g=c.getContext('2d');g.fillStyle='#f2f4f6';g.fillRect(0,0,1080,h);g.fillStyle='#ffffff';rr(g,48,48,984,h-96,48);g.fill();return{c,g}}
+async function cardHead(g,m,sub){const a=await loadImg(`img/${m.id}.jpg`);if(a){g.save();g.beginPath();g.arc(150,160,52,0,7);g.clip();g.drawImage(a,98,108,104,104);g.restore()}g.fillStyle='#191f28';g.font=`700 44px ${FF}`;g.fillText(crewOf(m.id).name,226,150);g.fillStyle='#6b7684';g.font=`400 32px ${FF}`;g.fillText(sub,226,198)}
+async function cardFoot(g,h){const l=await loadImg('icon-192.png');if(l){g.save();rr(g,98,h-170,64,64,16);g.clip();g.drawImage(l,98,h-170,64,64);g.restore()}g.fillStyle='#4e5968';g.font=`700 34px ${FF}`;g.fillText('가뿐',178,h-126);g.fillStyle='#8b95a1';g.font=`400 28px ${FF}`;g.textAlign='right';g.fillText('크루 공유',982,h-126);g.textAlign='left'}
+async function mealCard(meal){const m=M(),H=meal.photo||meal.img?1350:900;const{c,g}=await cardBase(H);const d=P(meal.d);await cardHead(g,m,`${d.getMonth()+1}월 ${d.getDate()}일 ${meal.slot}`);let y=260;
+  const ph=await loadImg(meal.photo||meal.img);if(ph){cover(g,ph,98,y,884,600,32);y+=650}else y+=20;
+  g.fillStyle='#191f28';g.font=`700 60px ${FF}`;g.fillText(meal.name.slice(0,18),98,y+40);y+=110;
+  g.fillStyle='#3182f6';g.font=`700 48px ${FF}`;g.fillText(`${Math.round(meal.kcal)}kcal`,98,y);const w=g.measureText(`${Math.round(meal.kcal)}kcal`).width;g.fillStyle='#4e5968';g.font=`500 40px ${FF}`;g.fillText(`  ·  단백질 ${Math.round(meal.p)}g`,98+w,y);y+=70;
+  if(meal.memo){g.fillStyle='#4e5968';g.font=`400 36px ${FF}`;g.fillText(meal.memo.slice(0,26),98,y)}
+  await cardFoot(g,H);return c}
+async function dayCard(d=today()){const m=M(),x=day(m,d),s=shotInfo(m),pg=protGoal(m),pics=x.meals.filter(z=>z.photo||z.img).slice(0,3),H=pics.length?1350:1060;const{c,g}=await cardBase(H);const dd=P(d);await cardHead(g,m,`${dd.getMonth()+1}월 ${dd.getDate()}일 오늘의 기록`);
+  const rows=[['식단',`${x.kcal.toLocaleString()}kcal`,`${x.meals.length}끼 · 단백질 ${x.p}/${pg}g`],['운동',`${x.min}분`,x.moves.map(z=>MOVES.find(t=>t.k===z.type)?.n).filter(Boolean).slice(0,2).join(', ')||'오늘은 쉬었어요'],['물',`${x.water}잔`,`목표 ${m.settings.water}잔`],['샷',s.st==='done'?'이번 주 완료':s.st==='today'?'오늘 샷 데이':s.st==='late'?'아직 안 맞음':`D-${s.dd}`,s.nextMg?`${s.nextMg}mg`:''],['감량',lostPct(m)>0?`−${lostPct(m)}%`:'-','시작 대비']];
+  let y=300;rows.forEach(([k,v,sub],i)=>{g.fillStyle='#8b95a1';g.font=`500 34px ${FF}`;g.fillText(k,98,y);g.fillStyle='#191f28';g.font=`700 44px ${FF}`;g.fillText(v,260,y);g.fillStyle='#6b7684';g.font=`400 30px ${FF}`;g.textAlign='right';g.fillText(sub.slice(0,20),982,y);g.textAlign='left';if(i<rows.length-1){g.fillStyle='#e5e8eb';g.fillRect(98,y+36,884,2)}y+=100});
+  if(pics.length){const w=(884-20*(pics.length-1))/pics.length;for(let i=0;i<pics.length;i++){const im=await loadImg(pics[i].photo||pics[i].img);if(im)cover(g,im,98+i*(w+20),y-10,w,260,24)}}
+  await cardFoot(g,H);return c}
+async function shareCanvas(c,text,name){const blob=await new Promise(r=>c.toBlob(r,'image/png'));const file=new File([blob],name,{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text});return}if(navigator.share){await navigator.share({text});return}}catch(e){if(e&&e.name==='AbortError')return}
+  if(dlNS){try{await dlNS.save({filename:name,data:blob});toast('이미지를 저장했어요. 단톡방에 올려요','camera');return}catch(e){}}
+  try{await navigator.clipboard.writeText(text);toast('공유 문구를 복사했어요','check')}catch(e){toast('이 화면에서는 공유할 수 없어요','face')}}
+async function shareMeal(id){const m=M(),meal=m.meals.find(x=>x.id===id);if(!meal)return;m.cheersSent=(m.cheersSent||0)+1;save(false);toast('공유 이미지를 만들고 있어요','camera');const c=await mealCard(meal);await shareCanvas(c,`[가뿐] ${crewOf(m.id).name} · ${meal.slot} ${meal.name} ${Math.round(meal.kcal)}kcal, 단백질 ${Math.round(meal.p)}g${meal.memo?`\n${meal.memo}`:''}`,`gappun-${meal.d}-${meal.slot}.png`)}
+async function shareDay(){const m=M(),x=day(m);m.cheersSent=(m.cheersSent||0)+1;save(false);toast('오늘 리포트를 만들고 있어요','chart');const c=await dayCard();await shareCanvas(c,`[가뿐] ${crewOf(m.id).name}의 오늘 · ${x.kcal}kcal, 운동 ${x.min}분, 물 ${x.water}잔`,`gappun-${today()}.png`)}
 
 /* ----- 기타 시트 ----- */
 function sheetPlan(){
@@ -594,7 +610,7 @@ function recapPage(){
   const rowc=(n,ic,v,pv,unit,better)=>{const dv=pv!=null&&v!=null?r1(v-pv):null;const good=dv==null||dv===0?null:better==='up'?dv>0:dv<0;return `<div class="li"><div class="ico-bg">${ICON(ic,30)}</div><div class="grow"><div class="t">${n}</div><div class="s">지난주 ${pv??'-'}${unit}</div></div><div class="r num"><b style="font-size:18px">${v??'-'}${unit}</b><div style="font-size:13px;color:${good==null?'var(--mute)':good?'var(--blue)':'var(--red)'}">${dv==null?'':dv>0?'▲ '+dv:dv<0?'▼ '+(-dv):'그대로'}</div></div></div>`};
   return `<div>${pageTop('위클리 리캡')}<div class="hello"><h2>${fmtS(ws)} ~ ${fmtS(add(ws,6))}<br>이번 주 ${a.pts}점이에요</h2><p>${a.shot?'이번 주 샷 완료':'이번 주 샷이 아직이에요'} · ${streak(m)}일 연속 기록</p></div>
   <div class="sec"><div class="card">${rowc('체중','scale',a.w,b.w,'kg','down')}${rowc('평균 칼로리','bowl',a.kcal,b.kcal,'kcal','down')}${rowc('평균 단백질','egg',a.p,b.p,'g','up')}${rowc('운동','dumbbell',a.move,b.move,'분','up')}${rowc('하루 물','drop',a.water,b.water,'잔','up')}${rowc('불편한 날','face',a.sig,b.sig,'일','down')}</div></div>
-  <div class="sec"><div class="card"><div class="ch">${ICON('sparkle',28)}<h3>AI 코치 한마디</h3></div><div class="ai" id="recapAI">이번 주 기록을 바탕으로 다음 주에 집중할 한 가지를 알려드려요.</div><button class="btn s sm press" data-act="aiWeek" style="width:100%;margin-top:10px">코칭 받기</button></div></div>
+  ${WEB?'':`<div class="sec"><div class="card"><div class="ch">${ICON('sparkle',28)}<h3>AI 코치 한마디</h3></div><div class="ai" id="recapAI">이번 주 기록을 바탕으로 다음 주에 집중할 한 가지를 알려드려요.</div><button class="btn s sm press" data-act="aiWeek" style="width:100%;margin-top:10px">코칭 받기</button></div></div>`}
   <div class="sec"><button class="btn p press" data-act="shareRecap">크루에게 상태로 공유하기</button></div></div>`;
 }
 
@@ -640,7 +656,7 @@ async function exportIcs(){const txt=icsText();if(dlNS){try{await dlNS.save({fil
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/calendar'}));a.download='gappun-shotday.ics';a.click()}catch(e){}toast('캘린더 파일을 만들었어요','calendar')}
 
 /* ========== 튜토리얼 투어 ========== */
-const TOUR=[['#t-shot','샷 데이 카드','매주 맞을 날과 용량, 추천 부위를 알려줘요. 맞고 나면 여기서 바로 기록해요'],['#t-quick','오늘 기록','식단, 운동, 물, 체중, 컨디션을 한곳에서 보고 바로 기록해요'],['#tab-log','기록 탭','사진으로 식단을 남기고 리포트와 그래프를 확인해요'],['#tab-crew','크루 펄스','재도, 경순, 강민의 오늘을 보고 응원을 보내요']];
+const TOUR=[['#t-shot','샷 데이 카드','매주 맞을 날과 용량, 추천 부위를 알려줘요. 맞고 나면 여기서 바로 기록해요'],['#t-quick','오늘 기록','식단, 운동, 물, 체중, 컨디션을 한곳에서 보고 바로 기록해요'],['#tab-log','기록 탭','사진과 함께 식단을 적고 리포트와 그래프를 확인해요'],['#tab-crew','크루 펄스','재도, 경순, 강민의 오늘을 보고 응원을 보내요']];
 function startTour(i=0){if(tab!=='today'){tab='today';render()}const old=$('.tour');if(old)old.remove();if(i>=TOUR.length){M().tour=true;save(false);return}
   const[sel,t,p]=TOUR[i],el=$(sel);if(!el)return startTour(i+1);el.scrollIntoView({block:'center',behavior:'instant'});
   setTimeout(()=>{const r=el.getBoundingClientRect(),pad=8;const w=document.createElement('div');w.className='tour';const below=r.bottom<innerHeight*.55;
@@ -707,6 +723,8 @@ const ACT={
   shareRecap(){const m=M();m.status=`이번 주 ${weekPts(m)}점 · 운동 ${weekMove(m)}분`;save();toast('크루에게 공유했어요','crew');closePage()},
   replayTour(){startTour(0)},
   ics(){exportIcs()},
+  shareMeal(b){shareMeal(b.dataset.id)},
+  shareDay(){shareDay()},
   weekTime(b){const m=M(),d=b.dataset.d;openSheet(`<h3>${fmtD(d)} 샷 시간</h3><p class="sub">이번 주만 시간을 바꿔요. 다른 주는 매주 ${m.shotTime} 그대로예요</p><div class="fld"><input id="wtT" type="time" class="box" value="${shotTimeOn(m,d)}" style="font-size:22px;font-weight:700"></div><div class="acts"><button class="btn g press" id="wtR">기본 시간으로</button><button class="btn p press" id="wtS">저장하기</button></div>`,()=>{$('#wtS').onclick=()=>{m.timeOv=m.timeOv||{};m.timeOv[d]=$('#wtT').value||m.shotTime;save();closeSheet();render();toast(`${fmtS(d)} 샷 시간을 바꿨어요`,'calendar')};$('#wtR').onclick=()=>{if(m.timeOv)delete m.timeOv[d];save();closeSheet();render()}})},
   cheer(b){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');haptic();sendCheer(b.dataset.to,b.dataset.k)},
 };
@@ -730,7 +748,7 @@ function makeSbDb(){if(!SBC.url||!SBC.key)return null;const base=SBC.url.replace
 async function fetchRemote(id){if(!db||WEB)return null;try{const s=await db.doc('logs/'+id).get();return s.exists?s.data().m:null}catch(e){return null}}
 function scheduleSync(){if(!db||!G.me)return;dirty=true;clearTimeout(syncT);syncT=setTimeout(pushSync,2500)}
 async function pushSync(){if(writing||!dirty||!db)return;writing=true;dirty=false;const m=M();
-  try{await db.doc('crew/'+m.id).set(summary(m));if(WEB){writing=false;return}const copy=JSON.parse(JSON.stringify(m));copy.notifs=[];copy.fired={};const cut=add(today(),-14);copy.meals.forEach(x=>{if(x.d<cut)delete x.img});let body={m:copy,at:Date.now()};if(JSON.stringify(body).length>240000){copy.meals.forEach(x=>delete x.img);body={m:copy,at:Date.now()}}await db.doc('logs/'+m.id).set(body)}
+  try{await db.doc('crew/'+m.id).set(summary(m));if(WEB){writing=false;return}const copy=JSON.parse(JSON.stringify(m));copy.notifs=[];copy.fired={};const cut=add(today(),-14);copy.meals.forEach(x=>{delete x.photo;if(x.d<cut)delete x.img});let body={m:copy,at:Date.now()};if(JSON.stringify(body).length>240000){copy.meals.forEach(x=>delete x.img);body={m:copy,at:Date.now()}}await db.doc('logs/'+m.id).set(body)}
   catch(e){if(e?.code==='invalid_argument'){dbState='ro'}}
   writing=false;if(dirty)scheduleSync()}
 async function sendCheer(to,kind){const m=M();m.cheersSent=(m.cheersSent||0)+1;save(false);const names={heart:'하트',fire:'불꽃',trophy:'트로피',sparkle:'반짝이'};

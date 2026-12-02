@@ -385,3 +385,7 @@ p,.ts,.ai,.cap,.sub,.lead,.d,.nb,.bb,.s{text-wrap:pretty;word-break:keep-all;ove
 .stp+.stp{border-top:1px solid var(--line)}
 .stp .no{width:26px;height:26px;border-radius:50%;background:var(--blue);color:#fff;font-size:14px;font-weight:700;display:grid;place-items:center;flex:none;margin-top:1px}
 .stp .tt{font-size:16px;font-weight:600;color:var(--ink2)}.stp .ts{font-size:14px;color:var(--g600);margin-top:2px}
+
+.mphoto{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:20px;margin-top:16px;display:block;background:var(--fill)}
+.repimg{width:100%;border-radius:16px;margin-top:16px;display:block;background:var(--fill);min-height:120px;border:1px solid var(--line)}
+.lr .wbtn{flex:none}
